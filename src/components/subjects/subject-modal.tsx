@@ -31,6 +31,11 @@ interface GradeDraft {
   maxScore: number;
 }
 
+function normalizeEditableRole(role: GradeRole): GradeRole {
+  if (role === "p1" || role === "p2" || role === "exam") return "exam";
+  return "work";
+}
+
 export function SubjectModal({
   open,
   onClose,
@@ -41,7 +46,7 @@ export function SubjectModal({
       open={open}
       onClose={onClose}
       title={editingSubject ? "Editar Disciplina" : "Nova Disciplina"}
-      description="Configure carga horária (regra 75%), horários e fórmula de cálculo."
+      description="Defina carga horária, horários e adicione as avaliações e pesos conforme o professor."
       maxWidthClass="max-w-2xl"
     >
       {open && (
@@ -80,7 +85,7 @@ function SubjectFormBody({
   const [formulaType, setFormulaType] = useState<FormulaType>(
     () => editingSubject?.formulaType ?? "weighted"
   );
-  const [hasP3, setHasP3] = useState(() => editingSubject?.hasP3 ?? true);
+  const [hasP3, setHasP3] = useState(() => editingSubject?.hasP3 ?? false);
   const [schedules, setSchedules] = useState<ScheduleDraft[]>(() =>
     editingSubject && editingSubject.schedules.length > 0
       ? editingSubject.schedules.map((s) => ({
@@ -91,6 +96,8 @@ function SubjectFormBody({
         }))
       : [{ dayOfWeek: 1, startTime: "19:00", endTime: "22:30", room: "" }]
   );
+
+  // Avaliações começam vazias ao criar nova matéria — o usuário define livremente!
   const [grades, setGrades] = useState<GradeDraft[]>(() =>
     editingSubject
       ? editingSubject.grades
@@ -98,17 +105,33 @@ function SubjectFormBody({
           .sort((a, b) => a.orderIndex - b.orderIndex)
           .map((g) => ({
             name: g.name,
-            role: g.role,
+            role: normalizeEditableRole(g.role),
             weight: g.weight,
             score: g.score !== null ? String(g.score) : "",
             maxScore: g.maxScore,
           }))
-      : [
-          { name: "P1", role: "p1", weight: 40, score: "", maxScore: 10 },
-          { name: "P2", role: "p2", weight: 40, score: "", maxScore: 10 },
-          { name: "Trabalhos", role: "work", weight: 20, score: "", maxScore: 10 },
-        ]
+      : []
   );
+
+  const totalWeight = grades.reduce((acc, g) => acc + (Number(g.weight) || 0), 0);
+
+  const addAssessment = (role: GradeRole) => {
+    const sameTypeCount =
+      grades.filter((g) => normalizeEditableRole(g.role) === role).length + 1;
+    setGrades((prev) => [
+      ...prev,
+      {
+        name:
+          role === "exam"
+            ? `Prova ${sameTypeCount}`
+            : `Trabalho ${sameTypeCount}`,
+        role,
+        weight: formulaType === "arithmetic" ? 1 : 0,
+        score: "",
+        maxScore: 10,
+      },
+    ]);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -339,19 +362,24 @@ function SubjectFormBody({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-[var(--text)]">
-              Fórmula de notas
+              Avaliações e Pesos (opcional agora — editável depois)
             </span>
             <p className="text-[11px] text-[var(--muted)]">
-              Média de aprovação FATEC: 6,0
+              Adicione quantas provas, trabalhos ou atividades essa matéria tiver.
+              {formulaType === "weighted" && grades.length > 0 && (
+                <span className="num ml-1 text-[var(--text-secondary)]">
+                  (Soma dos pesos: {totalWeight})
+                </span>
+              )}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <select
               value={formulaType}
               onChange={(e) => setFormulaType(e.target.value as FormulaType)}
               className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium outline-none"
             >
-              <option value="weighted">Média Ponderada (%)</option>
+              <option value="weighted">Por Peso (Ponderada)</option>
               <option value="arithmetic">Média Aritmética Simples</option>
             </select>
             <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
@@ -361,95 +389,103 @@ function SubjectFormBody({
                 onChange={(e) => setHasP3(e.target.checked)}
                 className="accent-[var(--accent)]"
               />
-              Com P3 substitutiva
+              Tem substitutiva (P3)
             </label>
           </div>
         </div>
 
-        <div className="space-y-2">
-          {grades.map((g, idx) => (
-            <div key={idx} className="grid grid-cols-12 items-center gap-2">
-              <input
-                value={g.name}
-                onChange={(e) =>
-                  setGrades((prev) =>
-                    prev.map((item, i) =>
-                      i === idx ? { ...item, name: e.target.value } : item
-                    )
-                  )
-                }
-                placeholder="Nome"
-                className="col-span-5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs outline-none"
-              />
-              <select
-                value={g.role}
-                onChange={(e) =>
-                  setGrades((prev) =>
-                    prev.map((item, i) =>
-                      i === idx
-                        ? { ...item, role: e.target.value as GradeRole }
-                        : item
-                    )
-                  )
-                }
-                className="col-span-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs outline-none"
-              >
-                <option value="p1">P1</option>
-                <option value="p2">P2</option>
-                <option value="work">Trabalho/Outro</option>
-              </select>
-              {formulaType === "weighted" ? (
-                <div className="col-span-3 flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={g.weight}
-                    onChange={(e) =>
-                      setGrades((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, weight: Number(e.target.value) }
-                            : item
-                        )
+        {grades.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)]/40 py-4 text-center text-xs text-[var(--muted)]">
+            Nenhuma avaliação definida ainda. Adicione abaixo ou depois na página da matéria.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {grades.map((g, idx) => (
+              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+                <input
+                  value={g.name}
+                  onChange={(e) =>
+                    setGrades((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, name: e.target.value } : item
                       )
-                    }
-                    className="num w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs outline-none"
-                  />
-                  <span className="text-[11px] text-[var(--muted)]">%</span>
-                </div>
-              ) : (
-                <span className="col-span-3 text-center text-[11px] text-[var(--muted)]">
-                  Peso igual
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={grades.length <= 1}
-                onClick={() =>
-                  setGrades((prev) => prev.filter((_, i) => i !== idx))
-                }
-                className="col-span-1 flex justify-center text-[var(--muted)] hover:text-[var(--danger)] disabled:opacity-30"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
+                    )
+                  }
+                  placeholder="Ex.: Prova 1, Trabalho..."
+                  className="col-span-5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs outline-none"
+                />
+                <select
+                  value={normalizeEditableRole(g.role)}
+                  onChange={(e) =>
+                    setGrades((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, role: e.target.value as GradeRole }
+                          : item
+                      )
+                    )
+                  }
+                  className="col-span-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs outline-none"
+                >
+                  <option value="exam">Prova</option>
+                  <option value="work">Trabalho / Ativ.</option>
+                </select>
+                {formulaType === "weighted" ? (
+                  <div className="col-span-3 flex items-center gap-1">
+                    <span className="text-[11px] text-[var(--muted)]">Peso</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={g.weight}
+                      onChange={(e) =>
+                        setGrades((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, weight: Number(e.target.value) }
+                              : item
+                          )
+                        )
+                      }
+                      className="num w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs outline-none"
+                    />
+                  </div>
+                ) : (
+                  <span className="col-span-3 text-center text-[11px] text-[var(--muted)]">
+                    Peso igual
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGrades((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  className="col-span-1 flex justify-center text-[var(--muted)] hover:text-[var(--danger)]"
+                  title="Remover avaliação"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
-        <button
-          type="button"
-          onClick={() =>
-            setGrades((prev) => [
-              ...prev,
-              { name: "Atividade", role: "work", weight: 10, score: "", maxScore: 10 },
-            ])
-          }
-          className="mt-2.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
-        >
-          <Plus className="h-3.5 w-3.5" /> Adicionar avaliação
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => addAssessment("exam")}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] hover:border-[var(--accent)]"
+          >
+            <Plus className="h-3.5 w-3.5" /> Adicionar Prova
+          </button>
+          <button
+            type="button"
+            onClick={() => addAssessment("work")}
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          >
+            <Plus className="h-3.5 w-3.5" /> Adicionar Trabalho / Atividade
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-1">

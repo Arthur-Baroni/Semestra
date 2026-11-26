@@ -47,6 +47,8 @@ export default function DisciplinaDetailPage({
   const {
     data,
     updateGradeScore,
+    replaceGrades,
+    updateSubject,
     addAbsence,
     removeAbsence,
     updateSubjectNotesAndLinks,
@@ -85,6 +87,10 @@ export default function DisciplinaDetailPage({
   const [linksOverride, setLinksOverride] = useState<SubjectLink[] | null>(null);
   const [newLinkLabel, setNewLinkLabel] = useState("");
   const [newLinkUrl, setNewLinkUrl] = useState("");
+
+  const [newGradeName, setNewGradeName] = useState("");
+  const [newGradeRole, setNewGradeRole] = useState<"exam" | "work">("exam");
+  const [newGradeWeight, setNewGradeWeight] = useState("1");
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
@@ -175,6 +181,80 @@ export default function DisciplinaDetailPage({
       delete next[gradeId];
       return next;
     });
+  };
+
+  const handleAddGradeComponent = async () => {
+    const cleanName = newGradeName.trim();
+    if (!cleanName) return;
+    const regular = grades.filter((g) => g.role !== "p3");
+    const p3 = grades.find((g) => g.role === "p3");
+    const nextItems = [
+      ...regular.map((g) => ({
+        name: g.name,
+        role: g.role,
+        weight: g.weight,
+        score: g.score,
+        maxScore: g.maxScore,
+      })),
+      {
+        name: cleanName,
+        role: newGradeRole,
+        weight:
+          base.formulaType === "arithmetic" ? 1 : Number(newGradeWeight) || 0,
+        score: null,
+        maxScore: 10,
+      },
+    ];
+    if (base.hasP3) {
+      nextItems.push({
+        name: p3?.name ?? "P3 (Substitutiva)",
+        role: "p3",
+        weight: 0,
+        score: p3?.score ?? null,
+        maxScore: 10,
+      });
+    }
+    await replaceGrades(base.id, nextItems);
+    setNewGradeName("");
+  };
+
+  const handleRemoveGradeComponent = async (gradeId: string) => {
+    const nextItems = grades
+      .filter((g) => g.id !== gradeId)
+      .map((g) => ({
+        name: g.name,
+        role: g.role,
+        weight: g.weight,
+        score: g.score,
+        maxScore: g.maxScore,
+      }));
+    await replaceGrades(base.id, nextItems);
+  };
+
+  const handleToggleP3 = async (enabled: boolean) => {
+    const regular = grades
+      .filter((g) => g.role !== "p3")
+      .map((g) => ({
+        name: g.name,
+        role: g.role,
+        weight: g.weight,
+        score: g.score,
+        maxScore: g.maxScore,
+      }));
+    const existingP3 = grades.find((g) => g.role === "p3");
+    const nextGrades = enabled
+      ? [
+          ...regular,
+          {
+            name: existingP3?.name ?? "P3 (Substitutiva)",
+            role: "p3" as const,
+            weight: 0,
+            score: existingP3?.score ?? null,
+            maxScore: 10,
+          },
+        ]
+      : regular;
+    await updateSubject(base.id, { hasP3: enabled, grades: nextGrades });
   };
 
   const handleAddAbsenceBlock = async (qty: number) => {
@@ -279,14 +359,24 @@ export default function DisciplinaDetailPage({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text)]">
-                Notas & Simulador (FATEC)
+                Avaliações, Pesos & Simulador
               </h2>
-              <p className="mt-0.5 text-xs text-[var(--muted)]">
-                {base.formulaType === "weighted"
-                  ? "Média ponderada"
-                  : "Média aritmética simples"}
-                {base.hasP3 ? " • Com P3 substitutiva" : ""}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
+                <span>
+                  {base.formulaType === "weighted"
+                    ? "Média por peso"
+                    : "Média aritmética"}
+                </span>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={base.hasP3}
+                    onChange={(e) => handleToggleP3(e.target.checked)}
+                    className="accent-[var(--accent)]"
+                  />
+                  Substitutiva (P3)
+                </label>
+              </div>
             </div>
 
             <div className="text-right">
@@ -322,7 +412,7 @@ export default function DisciplinaDetailPage({
                       </span>
                     ) : base.formulaType === "weighted" ? (
                       <span className="num text-[11px] text-[var(--muted)]">
-                        Peso {g.weight}%
+                        Peso {g.weight}
                       </span>
                     ) : null}
                   </div>
@@ -357,9 +447,73 @@ export default function DisciplinaDetailPage({
                   >
                     Salvar
                   </button>
+                  {g.role !== "p3" && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGradeComponent(g.id)}
+                      className="rounded-lg p-1.5 text-[var(--muted)] transition hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                      title="Remover avaliação"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Adicionar nova avaliação direto na disciplina */}
+          <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)]/35 p-3">
+            <p className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
+              Adicionar prova ou trabalho
+            </p>
+            <div className="grid grid-cols-12 gap-2">
+              <input
+                value={newGradeName}
+                onChange={(e) => setNewGradeName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddGradeComponent();
+                  }
+                }}
+                placeholder="Ex.: Prova 1, Trabalho API..."
+                className="col-span-12 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs outline-none focus:border-[var(--accent)] sm:col-span-5"
+              />
+              <select
+                value={newGradeRole}
+                onChange={(e) =>
+                  setNewGradeRole(e.target.value as "exam" | "work")
+                }
+                className="col-span-5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs outline-none sm:col-span-3"
+              >
+                <option value="exam">Prova</option>
+                <option value="work">Trabalho</option>
+              </select>
+              {base.formulaType === "weighted" ? (
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={newGradeWeight}
+                  onChange={(e) => setNewGradeWeight(e.target.value)}
+                  placeholder="Peso"
+                  title="Peso da avaliação"
+                  className="num col-span-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-xs outline-none sm:col-span-2"
+                />
+              ) : (
+                <span className="col-span-4 flex items-center justify-center text-[11px] text-[var(--muted)] sm:col-span-2">
+                  Igual
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleAddGradeComponent}
+                className="col-span-3 inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)] sm:col-span-2"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add
+              </button>
+            </div>
           </div>
 
           {/* Simulador automático + slider */}

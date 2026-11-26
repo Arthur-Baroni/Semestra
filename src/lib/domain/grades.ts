@@ -16,6 +16,10 @@ function normalizeScore(component: GradeComponent): number | null {
   return (component.score / max) * 10;
 }
 
+export function isExamRole(role: GradeComponent["role"]): boolean {
+  return role === "exam" || role === "p1" || role === "p2";
+}
+
 export function getGradeStatus(
   average: number | null,
   passingGrade = 6.0
@@ -45,7 +49,8 @@ export function calculateSubjectGrades(
       p3ReplacedName: null,
       nextPendingComponent: null,
       neededForSix: null,
-      simulatorMessage: "Adicione componentes avaliativos para calcular a média.",
+      simulatorMessage:
+        "Nenhuma avaliação cadastrada — adicione suas provas e trabalhos com seus respectivos pesos.",
       simulatorFeasible: true,
     };
   }
@@ -55,7 +60,7 @@ export function calculateSubjectGrades(
     subject.formulaType
   );
 
-  // Clone scores so P3 substitution can adjust P1 or P2
+  // Clone scores so optional P3 substitution can adjust the lowest exam
   const effectiveScores = regularComps.map((c) => normalizeScore(c));
   const hasAnyRegularScore = effectiveScores.some((s) => s !== null);
   const p3Score = p3Comp ? normalizeScore(p3Comp) : null;
@@ -64,10 +69,10 @@ export function calculateSubjectGrades(
   let p3ReplacedName: string | null = null;
 
   if (subject.hasP3 && p3Score !== null) {
-    const p1Idx = regularComps.findIndex((c) => c.role === "p1");
-    const p2Idx = regularComps.findIndex((c) => c.role === "p2");
+    const candidateIndices = regularComps
+      .map((c, idx) => (isExamRole(c.role) ? idx : -1))
+      .filter((idx) => idx !== -1);
 
-    const candidateIndices = [p1Idx, p2Idx].filter((idx) => idx !== -1);
     if (candidateIndices.length > 0) {
       let targetIdx = candidateIndices[0];
       let lowestVal = effectiveScores[targetIdx] ?? -1;
@@ -165,10 +170,9 @@ export function calculateSubjectGrades(
       simulatorFeasible = true;
       simulatorMessage = `Fechou com média ${projectedAverage.toFixed(2).replace(".", ",")} — Aprovado!`;
     } else if (subject.hasP3 && p3Score === null && p3Comp) {
-      // Simulate how much is needed in P3 by testing replacing lowest between P1/P2
-      const p1Idx = regularComps.findIndex((c) => c.role === "p1");
-      const p2Idx = regularComps.findIndex((c) => c.role === "p2");
-      const candidates = [p1Idx, p2Idx].filter((i) => i !== -1);
+      const candidates = regularComps
+        .map((c, idx) => (isExamRole(c.role) ? idx : -1))
+        .filter((i) => i !== -1);
 
       if (candidates.length > 0) {
         let lowestIdx = candidates[0];
