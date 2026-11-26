@@ -171,6 +171,23 @@ export async function setActiveSemester(semesterId: string): Promise<void> {
     .where(eq(semesters.id, semesterId));
 }
 
+export async function updateSemester(
+  semesterId: string,
+  input: Partial<{
+    code: string;
+    name: string;
+    startDate: string;
+    endDate: string;
+  }>
+): Promise<Semester> {
+  const [updated] = await db
+    .update(semesters)
+    .set(input)
+    .where(eq(semesters.id, semesterId))
+    .returning();
+  return mapSemester(updated);
+}
+
 export async function deleteSemester(semesterId: string): Promise<void> {
   await db.delete(semesters).where(eq(semesters.id, semesterId));
 }

@@ -14,6 +14,7 @@ interface SubjectModalProps {
   open: boolean;
   onClose: () => void;
   editingSubject?: EnrichedSubject | null;
+  defaultSemesterId?: string;
 }
 
 interface ScheduleDraft {
@@ -40,6 +41,7 @@ export function SubjectModal({
   open,
   onClose,
   editingSubject,
+  defaultSemesterId,
 }: SubjectModalProps) {
   return (
     <Modal
@@ -51,9 +53,10 @@ export function SubjectModal({
     >
       {open && (
         <SubjectFormBody
-          key={editingSubject?.id ?? "new"}
+          key={`${editingSubject?.id ?? "new"}-${defaultSemesterId ?? ""}`}
           onClose={onClose}
           editingSubject={editingSubject}
+          defaultSemesterId={defaultSemesterId}
         />
       )}
     </Modal>
@@ -63,9 +66,11 @@ export function SubjectModal({
 function SubjectFormBody({
   onClose,
   editingSubject,
+  defaultSemesterId,
 }: {
   onClose: () => void;
   editingSubject?: EnrichedSubject | null;
+  defaultSemesterId?: string;
 }) {
   const { activeSemester, createSubject, updateSubject } = useSemestra();
   const [saving, setSaving] = useState(false);
@@ -135,7 +140,9 @@ function SubjectFormBody({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSemester) return;
+    const targetSemesterId =
+      editingSubject?.semesterId ?? defaultSemesterId ?? activeSemester?.id;
+    if (!targetSemesterId) return;
     setSaving(true);
     try {
       const existingP3 = editingSubject?.grades.find((g) => g.role === "p3");
@@ -158,7 +165,7 @@ function SubjectFormBody({
       }
 
       const payload = {
-        semesterId: editingSubject?.semesterId ?? activeSemester.id,
+        semesterId: targetSemesterId,
         name: name.trim(),
         code: code.trim().toUpperCase(),
         professor: professor.trim(),

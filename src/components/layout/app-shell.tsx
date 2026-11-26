@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   Lock,
   Moon,
@@ -23,6 +24,7 @@ import { useSemestra } from "@/components/providers/semestra-provider";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", shortLabel: "Início", icon: LayoutDashboard },
+  { href: "/semestres", label: "Semestres", shortLabel: "Semestres", icon: Layers },
   { href: "/disciplinas", label: "Disciplinas", shortLabel: "Matérias", icon: BookOpen },
   { href: "/trabalhos", label: "Trabalhos", shortLabel: "Tarefas", icon: CheckSquare },
   { href: "/agenda", label: "Agenda", shortLabel: "Agenda", icon: CalendarDays },
@@ -211,6 +213,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Moon className="h-4 w-4" />
               )}
             </button>
+            <Link
+              href="/analises"
+              aria-label="Análises"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1.5 text-[var(--text-secondary)]"
+            >
+              <BarChart3 className="h-4 w-4" />
+            </Link>
             <Link
               href="/configuracoes"
               aria-label="Configurações"
