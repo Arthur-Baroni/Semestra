@@ -1,5 +1,5 @@
 export type FormulaType = "weighted" | "arithmetic";
-export type GradeRole = "p1" | "p2" | "p3" | "work";
+export type GradeRole = "exam" | "p1" | "p2" | "p3" | "work";
 export type GradeStatus = "approved" | "at_risk" | "critical" | "pending";
 export type AttendanceAlert = "safe" | "warning" | "danger";
 
