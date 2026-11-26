@@ -287,13 +287,30 @@ export default function DisciplinaDetailPage({
     <div className="space-y-6">
       {/* Top breadcrumb & header */}
       <div className="space-y-3">
-        <Link
-          href="/disciplinas"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] transition hover:text-[var(--text)]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Voltar para disciplinas
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+          <Link
+            href="/semestres"
+            className="inline-flex items-center gap-1 transition hover:text-[var(--text)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Semestres
+          </Link>
+          <span>/</span>
+          <Link
+            href={`/semestres/${base.semesterId}`}
+            className="transition hover:text-[var(--text)]"
+          >
+            {data?.semesters.find((s) => s.id === base.semesterId)?.name ??
+              "Semestre"}
+          </Link>
+          <span>/</span>
+          <Link
+            href="/disciplinas"
+            className="transition hover:text-[var(--text)]"
+          >
+            Disciplinas
+          </Link>
+        </div>
 
         <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">

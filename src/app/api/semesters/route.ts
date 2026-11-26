@@ -2,6 +2,7 @@ import {
   createSemester,
   deleteSemester,
   setActiveSemester,
+  updateSemester,
 } from "@/lib/repositories/academic-repository";
 
 export async function POST(request: Request) {
@@ -22,7 +23,27 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const body = (await request.json()) as { semesterId: string };
+    const body = (await request.json()) as {
+      semesterId: string;
+      code?: string;
+      name?: string;
+      startDate?: string;
+      endDate?: string;
+    };
+    if (
+      body.code !== undefined ||
+      body.name !== undefined ||
+      body.startDate !== undefined ||
+      body.endDate !== undefined
+    ) {
+      const updated = await updateSemester(body.semesterId, {
+        code: body.code,
+        name: body.name,
+        startDate: body.startDate,
+        endDate: body.endDate,
+      });
+      return Response.json(updated);
+    }
     await setActiveSemester(body.semesterId);
     return Response.json({ ok: true });
   } catch (error) {

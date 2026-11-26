@@ -61,6 +61,15 @@ interface SemestraContextValue {
     endDate: string;
     isActive?: boolean;
   }) => Promise<void>;
+  updateSemester: (
+    semesterId: string,
+    input: {
+      code?: string;
+      name?: string;
+      startDate?: string;
+      endDate?: string;
+    }
+  ) => Promise<void>;
   deleteSemester: (id: string) => Promise<void>;
   createSubject: (input: SubjectUpsertInput) => Promise<Subject | null>;
   updateSubject: (
@@ -266,6 +275,23 @@ export function SemestraProvider({ children }: { children: React.ReactNode }) {
     await refresh();
   };
 
+  const updateSemester = async (
+    semesterId: string,
+    input: {
+      code?: string;
+      name?: string;
+      startDate?: string;
+      endDate?: string;
+    }
+  ) => {
+    await apiCall(
+      "/api/semesters",
+      { method: "PATCH", body: JSON.stringify({ semesterId, ...input }) },
+      "Semestre atualizado"
+    );
+    await refresh();
+  };
+
   const deleteSemester = async (id: string) => {
     await apiCall(
       `/api/semesters?id=${encodeURIComponent(id)}`,
@@ -453,6 +479,7 @@ export function SemestraProvider({ children }: { children: React.ReactNode }) {
         refresh,
         switchSemester,
         createSemester,
+        updateSemester,
         deleteSemester,
         createSubject,
         updateSubject,
